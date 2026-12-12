@@ -17,6 +17,7 @@ export default function Hub() {
   const [th, setTh] = useState({}), [act, setAct] = useState({}), [marks, setMarks] = useState({}), [prog, setProg] = useState({});
   const [posts, setPosts] = useState([]), [files, setFiles] = useState([]), [groups, setGroups] = useState([]);
   const [section, setSection] = useState('classes'), [err, setErr] = useState(''), [ready, setReady] = useState(false);
+  const [seed, setSeed] = useState(null), [start, setStart] = useState(null);
   const progRef = useRef({}), timer = useRef(null);
   const uid = user ? user.id : '';
   const email = (user?.email || '').toLowerCase();
@@ -87,6 +88,9 @@ export default function Hub() {
       if (error) setErr(error.message);
     }, 600);
   };
+  const goSection = (k) => { if (k === 'classes') setStart(null); if (k === 'tutor') setSeed(null); setSection(k); };
+  const onAsk = (sid, text) => { setSeed({ sid, text }); setSection('tutor'); };
+  const onTopic = (sid, topic, tab) => { setStart({ sid, topic, tab }); setSection('classes'); };
 
   if (user === undefined) return <Shell><div className="spin" /></Shell>;
   if (!user) return (
@@ -124,12 +128,12 @@ export default function Hub() {
         {err && <div className="err">{err}</div>}
         {!ready ? <div className="spin" /> : (<>
           <div className="tabs">
-            {tabs.map(([k, l]) => <button key={k} className={section === k ? 'on' : ''} onClick={() => setSection(k)}>{l}</button>)}
+            {tabs.map(([k, l]) => <button key={k} className={section === k ? 'on' : ''} onClick={() => goSection(k)}>{l}</button>)}
           </div>
-          {section === 'classes' && <Classes me={me} ids={me.subjects} posts={posts} files={files} isAdmin={isAdmin} reload={load} />}
+          {section === 'classes' && <Classes key={start ? start.sid + start.topic + start.tab : 'x'} me={me} ids={me.subjects} posts={posts} files={files} isAdmin={isAdmin} reload={load} start={start} />}
           {section === 'groups' && <Groups me={me} ids={me.subjects} groups={groups} files={files} isAdmin={isAdmin} reload={load} nameOf={nameOf} />}
-          {section === 'roadmap' && student && <Roadmap me={me} res={res} marks={{ _road: prog }} setRoad={setRoad} />}
-          {section === 'tutor' && <Tutor me={me} />}
+          {section === 'roadmap' && student && <Roadmap me={me} res={res} marks={{ _road: prog }} setRoad={setRoad} posts={posts} files={files} onAsk={onAsk} onTopic={onTopic} />}
+          {section === 'tutor' && <Tutor key={seed ? seed.text : 't'} me={me} seed={seed} />}
         </>)}
       </main>
     </Shell>

@@ -1,0 +1,34 @@
+.modal.wide{max-width:760px}
+.thead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.timer{font-weight:800;padding:4px 10px;border-radius:99px;background:var(--pri-soft);color:var(--pri)}
+.tload{text-align:center;padding:24px 0}
+.lbox{background:var(--sf2);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin:10px 0}
+.lbox h4{margin:0 0 6px;font-size:.95rem}
+.lbox ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.lbox p{margin:4px 0;white-space:pre-wrap}
+.qb{margin:14px 0;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--sf)}
+.qh{display:flex;justify-content:space-between;margin-bottom:6px}
+.qh span{color:var(--mut);font-weight:700}
+.qt{white-space:pre-wrap;line-height:1.55;margin-bottom:8px}
+textarea.qa{width:100%;min-height:78px;font:inherit;color:var(--tx);background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;outline:none;resize:vertical;height:auto}
+textarea.qa:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft);height:auto}
+.scoreline{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
+.scoreline b{font-size:2.2rem;font-weight:800;letter-spacing:-.02em}
+.rq{margin:12px 0;padding:12px 14px;border-radius:12px;background:var(--sf2);border-left:4px solid var(--bd)}
+.rq.full{border-left-color:var(--ok)}
+.rq.part{border-left-color:var(--amber)}
+.rq.zero{border-left-color:#c8303a}
+.rq details{margin-top:6px;color:var(--mut)}
+.rq summary{cursor:pointer;font-weight:600;color:var(--tx)}
+.upnext{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--pri-soft);border:1px solid var(--pri)}
+.stg2{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.stg2 .sinfo{flex:1}
+.stg2 .sinfo b{display:block}
+.stg2 .sinfo small{color:var(--mut);font-size:.78rem}
+.score{font-weight:800;padding:3px 10px;border-radius:99px;font-size:.8rem}
+.score.ok{background:#dff4ec;color:#1f7a5c}
+.score.no{background:#fde4e4;color:#a3303a}
+:root[data-theme=dark] .score.ok{background:#143a2e;color:#8ee0bf}
+:root[data-theme=dark] .score.no{background:#3b2427;color:#ff9aa1}
+.gapchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.gapchips span.g{font-size:.76rem;padding:3px 9px;border-radius:99px;background:var(--pri-soft);color:var(--pri);font-weight:600}

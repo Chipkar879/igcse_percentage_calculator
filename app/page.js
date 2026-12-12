@@ -132,7 +132,7 @@ function MyCard({ sid, vals, set, th, act, idx }) {
     prev.current = g;
   }, [g]);
   return (
-    <section className="card rise" style={{ animationDelay: idx * 70 + 'ms' }}>
+    <section className={'card rise' + (g === 'A*' ? ' astar' : '')} style={{ animationDelay: idx * 70 + 'ms' }}>
       <div className="chead">
         <div><h3>{S.name}</h3><div className="mut">Syllabus {S.code}</div></div>
         <span className="grow" />
@@ -175,6 +175,229 @@ function MyCard({ sid, vals, set, th, act, idx }) {
   );
 }
 
+const GR = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'U'];
+const GC = { 'A*': '#0f5132', A: '#86efac', B: '#2563eb', C: '#facc15', D: '#f97316', E: '#dc2626', F: '#7f1d1d', G: '#000000', U: '#000000' };
+const TXT = { 'A*': '#fff', A: '#0b3d1f', B: '#fff', C: '#3b2f00', D: '#2b1200', E: '#fff', F: '#fff', G: '#fff', U: '#fff' };
+
+function shareCard(me, s, rank) {
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const F = 'Inter, system-ui, Segoe UI, sans-serif';
+  const finish = (logo) => {
+    x.fillStyle = '#faf8f7'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#37373d'; x.fillRect(0, 0, W, 18);
+    if (logo && logo.height) { const h = 140, w = (h * logo.width) / logo.height; x.fillStyle = '#fff'; x.fillRect(60, 60, w, h); x.drawImage(logo, 60, 60, w, h); }
+    x.textAlign = 'left';
+    x.fillStyle = '#37373d'; x.font = '700 62px ' + F; x.fillText(me.name, 60, 290);
+    x.fillStyle = '#6f6f78'; x.font = '500 30px ' + F;
+    x.fillText('IGCSE PUM Calculator' + (rank ? '  ·  Class rank #' + rank : ''), 60, 340);
+    if (s.avg != null) {
+      x.fillStyle = '#e85d66'; x.font = '800 150px ' + F; x.fillText(s.avg.toFixed(1), 60, 510);
+      x.fillStyle = '#6f6f78'; x.font = '500 30px ' + F; x.fillText('Average PUM', 60, 555);
+    }
+    let y = 610;
+    me.subjects.forEach((sid) => {
+      const r = s.res[sid].r;
+      x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(60, y, W - 120, 74, 16); x.fill();
+      x.fillStyle = '#37373d'; x.font = '600 30px ' + F; x.textAlign = 'left'; x.fillText(SUBJECTS[sid].name, 90, y + 48);
+      if (r) {
+        x.fillStyle = GC[r.grade]; x.beginPath(); x.roundRect(W - 330, y + 12, 250, 50, 12); x.fill();
+        x.fillStyle = TXT[r.grade]; x.font = '800 30px ' + F; x.textAlign = 'center'; x.fillText(r.grade + '  ·  ' + r.pum, W - 205, y + 48);
+      } else {
+        x.fillStyle = '#6f6f78'; x.font = '500 28px ' + F; x.textAlign = 'right'; x.fillText('no result yet', W - 90, y + 47);
+      }
+      y += 84;
+    });
+    x.textAlign = 'left'; x.fillStyle = '#6f6f78'; x.font = '500 26px ' + F;
+    x.fillText('Estimated results  ·  Shikha Academy', 60, 1300);
+    c.toBlob((b) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = me.name.replace(/\s+/g, '-') + '-PUM.png'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+  };
+  const img = new Image();
+  img.onload = () => finish(img); img.onerror = () => finish(null); img.src = '/logo.png';
+}
+
+function Planner({ me, marks, th, act, set }) {
+  const [sid, setSid] = useState(me.subjects[0]);
+  const [tg, setTg] = useState('A');
+  const [sim, setSim] = useState({});
+  const S = SUBJECTS[sid];
+  const saved = marks[sid] || {};
+  const cur = sim[sid] || {};
+  const v = {};
+  S.comps.forEach((c, i) => { v[i] = cur[i] !== undefined ? cur[i] : (saved[i] !== undefined && saved[i] !== '' ? +saved[i] : 0); });
+  const R = result(sid, v, th, act);
+  const { t, r, total } = R;
+  const grades = t ? GRADES.filter((g) => typeof t[g] === 'number') : [];
+  const goal = grades.includes(tg) ? tg : grades[grades.length > 1 ? 1 : 0];
+  const need = t && goal ? t[goal] : null;
+  const needW = need != null ? need * (total / t.max) : null;
+  const rows = need == null ? [] : S.comps.map((c, i) => {
+    const other = S.comps.reduce((a, d, j) => (j === i ? a : a + (v[j] / d.max) * d.w), 0);
+    return { c, raw: ((needW - other) / c.w) * c.max };
+  });
+  return (
+    <div>
+      <div className="pills">{me.subjects.map((k) => <button key={k} className={sid === k ? 'on' : ''} onClick={() => setSid(k)}>{SHORT[k]}</button>)}</div>
+      <section className="card rise">
+        <div className="chead"><div><h3>What-if simulator · {S.name}</h3><div className="mut">Drag the sliders to try different marks. Nothing is saved unless you press Save.</div></div></div>
+        {S.comps.map((c, i) => (
+          <div className="comp plan" key={i}>
+            <div style={{ flex: 1 }}>
+              <div className="cn">{c.n}</div>
+              <input className="rng" type="range" min="0" max={c.max} step="0.5" value={v[i]}
+                onChange={(e) => setSim({ ...sim, [sid]: { ...cur, [i]: +e.target.value } })} />
+            </div>
+            <b className="pv">{v[i]} / {c.max}</b>
+          </div>
+        ))}
+        {r ? (
+          <div className="result">
+            <Ring pum={r.pum} />
+            <div className="rbody">
+              <Badge r={r} />
+              <div className="kvs">
+                <div className="kv"><small>Weighted mark</small><b>{r.m.toFixed(1)} / {t.max}</b></div>
+                <div className="kv"><small>Percentage</small><b>{(R.frac * 100).toFixed(1)}%</b></div>
+              </div>
+              <div className="hint">{nextHint(r)}</div>
+            </div>
+          </div>
+        ) : <div className="result empty">Thresholds for this subject are not published yet, so there is no grade to simulate.</div>}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="ghost" onClick={() => setSim({ ...sim, [sid]: {} })}>Reset sliders</button>
+          <button onClick={() => S.comps.forEach((c, i) => set(sid, i, String(v[i])))}>Save these as my marks</button>
+        </div>
+      </section>
+      {t && (
+        <section className="card rise">
+          <h3>Target planner</h3>
+          <div className="row"><span className="mut">I want a grade of</span>
+            <select value={goal} onChange={(e) => setTg(e.target.value)}>{grades.map((g) => <option key={g}>{g}</option>)}</select>
+          </div>
+          <div className="mut" style={{ marginBottom: 8 }}>
+            You need <b>{need}</b> of {t.max} weighted marks ({((need / t.max) * 100).toFixed(1)}%). {r && r.m >= need ? 'You are already above this line.' : r ? (need - r.m).toFixed(1) + ' more to go.' : ''}
+          </div>
+          {rows.map(({ c, raw }) => (
+            <div className="mrow" key={c.n}><span>{c.n} (others as set)</span>
+              <b>{raw <= 0 ? 'Already secured' : raw <= c.max ? 'Score ' + Math.ceil(raw * 2) / 2 + ' or more / ' + c.max : 'Out of reach'}</b>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Radar({ axes, a, b }) {
+  const n = axes.length, cx = 170, cy = 170, R = 110;
+  const pt = (k, val) => { const ang = -Math.PI / 2 + (2 * Math.PI * k) / n; return [cx + R * (val / 100) * Math.cos(ang), cy + R * (val / 100) * Math.sin(ang)]; };
+  const poly = (vals) => vals.map((val, k) => pt(k, val || 0).join(',')).join(' ');
+  return (
+    <svg viewBox="0 0 340 340" className="radar">
+      {[25, 50, 75, 100].map((l) => <polygon key={l} className="rgrid" points={axes.map((_, k) => pt(k, l).join(',')).join(' ')} />)}
+      {axes.map((_, k) => { const [x, y] = pt(k, 100); return <line key={k} className="rgrid" x1={cx} y1={cy} x2={x} y2={y} />; })}
+      {axes.map((s, k) => { const [x, y] = pt(k, 124); return <text key={s} x={x} y={y + 4} textAnchor="middle" className="rlbl">{SHORT[s]}</text>; })}
+      <polygon className="rme" points={poly(a)} />
+      <polygon className="rother" points={poly(b)} />
+    </svg>
+  );
+}
+
+function Compare({ students, vis, dataFor, th, act, email }) {
+  const list = students.filter((p) => vis(p) === 'ok');
+  const first = list.find((p) => p.email === email) || list[0];
+  const second = list.find((p) => p !== first);
+  const [a, setA] = useState(first && first.email);
+  const [b, setB] = useState(second && second.email);
+  const pa = list.find((p) => p.email === a), pb = list.find((p) => p.email === b);
+  if (!pa || !pb) return <div className="card mut">Not enough visible results to compare yet.</div>;
+  const common = pa.subjects.filter((k) => pb.subjects.includes(k));
+  const sa = summary(pa, dataFor(pa.email), th, act), sb = summary(pb, dataFor(pb.email), th, act);
+  const va = common.map((k) => (sa.res[k].r ? sa.res[k].r.pum : null));
+  const vb = common.map((k) => (sb.res[k].r ? sb.res[k].r.pum : null));
+  let la = 0, lb = 0;
+  common.forEach((_, i) => { if (va[i] != null && vb[i] != null) { if (va[i] > vb[i]) la++; else if (vb[i] > va[i]) lb++; } });
+  const fa = pa.name.split(' ')[0], fb = pb.name.split(' ')[0];
+  return (
+    <div>
+      <div className="row">
+        <select value={a} onChange={(e) => setA(e.target.value)}>{list.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</select>
+        <span className="mut">vs</span>
+        <select value={b} onChange={(e) => setB(e.target.value)}>{list.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</select>
+      </div>
+      <section className="card rise" key={a + b}>
+        {common.length >= 3 ? <Radar axes={common} a={va} b={vb} /> : null}
+        <div className="legend"><span><i style={{ background: 'var(--pri)' }} />{fa}</span><span><i style={{ background: 'var(--cyan)' }} />{fb}</span></div>
+        <div className="mut" style={{ textAlign: 'center', margin: '8px 0 14px' }}>
+          {la === lb ? 'All square on shared subjects.' : (la > lb ? fa : fb) + ' leads in ' + Math.max(la, lb) + ' of ' + common.length + ' shared subjects.'}
+        </div>
+        {common.map((k, i) => (
+          <div className="mrow" key={k}><span>{SHORT[k]}</span><b>{fa} {va[i] ?? '·'} · {fb} {vb[i] ?? '·'}</b></div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Insights({ students, vis, dataFor, th, act }) {
+  const keys = Object.keys(SUBJECTS);
+  const rows = students.map((p) => ({ p, ok: vis(p) === 'ok' })).map((x) => ({ ...x, s: x.ok ? summary(x.p, dataFor(x.p.email), th, act) : null }));
+  const counts = {}; GR.forEach((g) => { counts[g] = 0; });
+  const sums = {}, ns = {};
+  rows.forEach(({ s }) => {
+    if (!s) return;
+    Object.entries(s.res).forEach(([sid, x]) => {
+      if (!x.r) return;
+      counts[x.r.grade] = (counts[x.r.grade] || 0) + 1;
+      sums[sid] = (sums[sid] || 0) + x.r.pum; ns[sid] = (ns[sid] || 0) + 1;
+    });
+  });
+  const mx = Math.max(1, ...GR.map((g) => counts[g]));
+  const avgs = keys.filter((k) => ns[k]).map((k) => [k, sums[k] / ns[k]]).sort((x, y) => y[1] - x[1]);
+  return (
+    <div>
+      <section className="card rise">
+        <h3 style={{ marginBottom: 12 }}>Grade distribution (all results)</h3>
+        <div className="dist">
+          {GR.map((g, i) => (
+            <div className="drow" key={g}>
+              <b>{g}</b>
+              <div className="dbar"><i style={{ '--w': (counts[g] / mx) * 100 + '%', background: GC[g], animationDelay: i * 60 + 'ms' }} /></div>
+              <span>{counts[g]}</span>
+            </div>
+          ))}
+        </div>
+        {avgs.length > 0 && <div className="mut" style={{ marginTop: 12 }}>Highest class average: <b>{SHORT[avgs[0][0]]}</b> ({avgs[0][1].toFixed(1)}) · Lowest: <b>{SHORT[avgs[avgs.length - 1][0]]}</b> ({avgs[avgs.length - 1][1].toFixed(1)})</div>}
+      </section>
+      <section className="card rise">
+        <h3 style={{ marginBottom: 10 }}>Subject heatmap (PUM)</h3>
+        <div className="mxwrap">
+          <table className="heat">
+            <thead><tr><th>Student</th>{keys.map((k) => <th key={k}>{SHORT[k]}</th>)}</tr></thead>
+            <tbody>
+              {rows.map(({ p, ok, s }) => (
+                <tr key={p.email}>
+                  <td>{p.name}</td>
+                  {!ok ? <td colSpan={keys.length} className="no">🔒 hidden</td> : keys.map((k) => {
+                    if (!p.subjects.includes(k)) return <td key={k} className="no">–</td>;
+                    const r = s.res[k].r;
+                    return r ? <td key={k} style={{ background: GC[r.grade], color: TXT[r.grade] }}>{r.pum}</td> : <td key={k} className="no">·</td>;
+                  })}
+                </tr>
+              ))}
+              <tr className="avgrow"><td><b>Class average</b></td>{keys.map((k) => <td key={k}><b>{ns[k] ? (sums[k] / ns[k]).toFixed(1) : '·'}</b></td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
 function StudentCard({ p, d, th, act, idx, isMe, v, leader, onOpen }) {
   const s = p.subjects ? summary(p, d, th, act) : null;
   const clickable = v === 'ok' && !p.removed;
@@ -383,7 +606,7 @@ export default function Home() {
   const mySum = me ? summary(me, marks, th, act) : null;
   const leader = ranked[0] ? ranked[0].p.email : null;
   const first = me ? me.name.split(' ')[0] : 'Admin';
-  const tabs = [...(me ? [['mine', 'My marks']] : []), ['class', 'Class'], ['board', 'Leaderboard']];
+  const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
   const openP = open && ROSTER.find((r) => r.email === open);
 
   return (
@@ -410,7 +633,7 @@ export default function Home() {
                 <button className="ghost sidebtn" onClick={toggleHide}>
                   {marks._hidden ? '🔒 Results hidden. Click to show' : '👁 Hide my results from classmates'}
                 </button>
-                <p className="mut" style={{ marginTop: 8 }}>Hiding yours also hides everyone else's from you.</p>
+                <p className="mut" style={{ marginTop: 8 }}>Hiding yours also hides everyone else's from you.</p><button className="ghost sidebtn" style={{ marginTop: 10 }} onClick={() => shareCard(me, mySum, rank)}>📸 Download result card</button>
               </div>
               <div>
                 {me.subjects.map((sid, i) => <MyCard key={sid} idx={i} sid={sid} vals={marks[sid]} set={set} th={th} act={act} />)}
@@ -438,6 +661,9 @@ export default function Home() {
             </>)}
           </>)}
 
+          {tab === 'plan' && me && <Planner me={me} marks={marks} th={th} act={act} set={set} />}
+          {tab === 'insights' && (locked ? <Lock onUnhide={toggleHide} /> : <Insights students={students} vis={vis} dataFor={dataFor} th={th} act={act} />)}
+          {tab === 'compare' && (locked ? <Lock onUnhide={toggleHide} /> : <Compare students={students} vis={vis} dataFor={dataFor} th={th} act={act} email={email} />)}
           {tab === 'board' && <Leaderboard students={students} vis={vis} dataFor={dataFor} th={th} act={act} locked={locked} onUnhide={toggleHide} />}
           <p className="mut" style={{ marginTop: 32 }}>Grades marked "Estimated" use 2026 thresholds and may differ from official 2027 results.</p>
         </>)}

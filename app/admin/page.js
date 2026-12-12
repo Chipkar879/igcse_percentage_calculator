@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import GoogleButton from '@/lib/GoogleButton';
-import { ADMIN, SUBJECTS, SERIES } from '@/lib/data';
+import { ADMIN, SUBJECTS, SERIES, buildRoster, sortSubs } from '@/lib/data';
 import { Shell, Nav, ThemeButton, CountUp, fireConfetti } from '@/lib/ui';
 
 const G = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
@@ -13,6 +13,7 @@ export default function Admin() {
   const [sid, setSid] = useState('maths'), [ser, setSer] = useState('may-jun-2026');
   const [draft, setDraft] = useState(''), [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false), [over, setOver] = useState(false);
+  const [rcfg, setRcfg] = useState({}), [nm, setNm] = useState(''), [em, setEm] = useState(''), [subs, setSubs] = useState([]);
   const isAdmin = (u?.email || '').toLowerCase() === ADMIN;
 
   useEffect(() => {
@@ -26,6 +27,8 @@ export default function Admin() {
     const t = await supabase.from('thresholds').select('id');
     setAct(a.data?.data || {});
     setHave((t.data || []).map((r) => r.id));
+    const ro = await supabase.from('config').select('data').eq('id', 'roster').maybeSingle();
+    setRcfg((ro.data && ro.data.data) || {});
   };
   useEffect(() => { if (isAdmin) refresh(); }, [isAdmin]);
 
@@ -49,6 +52,35 @@ export default function Admin() {
   const total = Object.keys(SUBJECTS).reduce((a, k) => a + seriesFor(k).length, 0);
   const validHave = have.filter((id) => Object.keys(SUBJECTS).some((k) => seriesFor(k).some((s) => id === k + '_' + s))).length;
   const expected = SUBJECTS[sid].comps.reduce((a, c) => a + c.w, 0);
+
+  const SH = { maths: 'Maths', esl: 'ESL', hindi: 'Hindi', art: 'Art', gp: 'G.P', ent: 'Enterprise', sci: 'Science' };
+  const OPT = ['sci', 'ent', 'hindi', 'gp', 'art'];
+  const guess = (n) => { const w = n.trim().toLowerCase().split(/\s+/).filter(Boolean); return w.length ? w.join('.') + '@shikhaacademy.org' : ''; };
+  const roster = buildRoster(rcfg);
+  const saveRoster = async (n, ok) => {
+    const { error } = await supabase.from('config').upsert({ id: 'roster', data: n });
+    if (error) { setMsg(error.message); return false; }
+    setRcfg(n); setMsg(ok); return true;
+  };
+  const removeStudent = (p) => {
+    if (!window.confirm('Remove ' + p.name + ' from the class? Their marks are kept and you can restore them later.')) return;
+    const label = 'Removed on ' + new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' IST';
+    saveRoster({ ...rcfg, removed: { ...(rcfg.removed || {}), [p.email]: { label } } }, p.name + ' removed from the class.');
+  };
+  const restoreStudent = (p) => {
+    const rm = { ...(rcfg.removed || {}) };
+    if (rm[p.email]) { delete rm[p.email]; saveRoster({ ...rcfg, removed: rm }, p.name + ' restored.'); }
+    else { setNm(p.name); setEm(p.email); setSubs([]); setMsg('Tick ' + p.name + "'s optional subjects below, then press Add student to bring them back."); }
+  };
+  const addStudent = () => {
+    const name = nm.trim(), email = em.trim().toLowerCase();
+    if (!name) return setMsg('Enter the student name.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg('Enter a valid email address.');
+    const list = (rcfg.added || []).filter((x) => x.email !== email);
+    const rm = { ...(rcfg.removed || {}) }; delete rm[email];
+    saveRoster({ ...rcfg, added: [...list, { name, email, subjects: sortSubs(['maths', 'esl', ...subs]) }], removed: rm }, name + ' added to the class.')
+      .then((ok) => { if (ok) { setNm(''); setEm(''); setSubs([]); } });
+  };
 
   const pickSubject = (k) => {
     setSid(k);
@@ -173,6 +205,38 @@ export default function Admin() {
             <div className="row"><button onClick={publish}>Publish {SUBJECTS[sid].name} · {SERIES[ser]}</button></div>
           </>)}
           {msg && <div className="msg">{msg}</div>}
+        </div>
+      <div className="card rise">
+          <b>Class roster</b> <span className="mut">Remove a student or add a new one. Marks of removed students are kept, so you can restore them.</span>
+          <div style={{ marginTop: 8 }}>
+            {roster.filter((p) => p.subjects).map((p) => (
+              <div className="rrow" key={p.email}>
+                <div className="grow"><b>{p.name}</b><div className="mut">{p.email} · {p.subjects.map((k) => SH[k]).join(', ')}</div></div>
+                <button className="ghost danger" onClick={() => removeStudent(p)}>Remove</button>
+              </div>
+            ))}
+          </div>
+          {roster.some((p) => p.removed) && (<>
+            <div className="sep">Removed</div>
+            {roster.filter((p) => p.removed).map((p) => (
+              <div className="rrow" key={p.email}>
+                <div className="grow"><b>{p.name}</b><div className="mut">{p.removed}</div></div>
+                <button className="ghost" onClick={() => restoreStudent(p)}>Restore</button>
+              </div>
+            ))}
+          </>)}
+          <div className="sep">Add a student</div>
+          <div className="row">
+            <input className="txt" placeholder="Full name" value={nm} onChange={(e) => { const v = e.target.value; setEm((old) => (!old || old === guess(nm) ? guess(v) : old)); setNm(v); }} />
+            <input className="txt" placeholder="School email" value={em} onChange={(e) => setEm(e.target.value)} />
+          </div>
+          <div className="row">
+            <span className="mut">Maths and ESL are added automatically. Also takes:</span>
+            {OPT.map((k) => (
+              <label key={k} className="chk"><input type="checkbox" checked={subs.includes(k)} onChange={() => setSubs(subs.includes(k) ? subs.filter((x) => x !== k) : [...subs, k])} /> {SH[k]}</label>
+            ))}
+          </div>
+          <button onClick={addStudent}>Add student</button>
         </div>
       </main>
     </Shell>

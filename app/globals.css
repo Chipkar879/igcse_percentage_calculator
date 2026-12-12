@@ -250,3 +250,12 @@ textarea{width:100%;min-height:220px;font-family:ui-monospace,Consolas,monospace
 :root[data-theme=dark] .tabs button:not(.on){color:var(--mut)}
 :root[data-theme=dark] .tabs button:not(.on):hover{color:var(--tx)}
 :root[data-theme=dark] .pills button:not(.on){color:var(--tx)}
+
+/* roster manager */
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--bd)}
+.rrow:first-child{border-top:0}
+.txt{flex:1;min-width:180px;font:inherit;color:var(--tx);background:var(--sf2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;outline:none}
+.txt:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;cursor:pointer}
+button.ghost.danger{color:#c8303a;border-color:#c8303a}
+:root[data-theme=dark] button.ghost.danger{color:#ff8a92;border-color:#ff8a92}

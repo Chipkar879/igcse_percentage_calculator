@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import GoogleButton from '@/lib/GoogleButton';
-import { ROSTER, SUBJECTS, ADMIN } from '@/lib/data';
+import { buildRoster, SUBJECTS, ADMIN } from '@/lib/data';
 import { calc } from '@/lib/pum';
 import { Shell, Nav, ThemeButton, CountUp, fireConfetti } from '@/lib/ui';
 
@@ -556,10 +556,13 @@ export default function Home() {
   const [th, setTh] = useState({}), [act, setAct] = useState({}), [marks, setMarks] = useState({}), [all, setAll] = useState({});
   const [ready, setReady] = useState(false), [err, setErr] = useState(''), [tab, setTab] = useState(null);
   const [open, setOpen] = useState(null), [saving, setSaving] = useState('');
+  const [rcfg, setRcfg] = useState({}), [rready, setRready] = useState(false);
   const latest = useRef({}), timer = useRef(null);
   const email = (user?.email || '').toLowerCase();
-  const me = ROSTER.find((r) => r.email === email && r.subjects);
+  const roster = buildRoster(rcfg);
+  const me = roster.find((r) => r.email === email && r.subjects);
   const isAdmin = email === ADMIN;
+  const allowed = !!(me || isAdmin);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -590,6 +593,20 @@ export default function Home() {
     })();
     const id = setInterval(loadAll, 20000);
     return () => { alive = false; clearInterval(id); };
+  }, [user, allowed]);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const go = async () => {
+      const ro = await supabase.from('config').select('data').eq('id', 'roster').maybeSingle();
+      if (!alive) return;
+      setRcfg((ro.data && ro.data.data) || {});
+      setRready(true);
+    };
+    go();
+    const id = setInterval(go, 30000);
+    return () => { alive = false; clearInterval(id); };
   }, [user]);
 
   const schedule = () => {
@@ -613,6 +630,7 @@ export default function Home() {
   const vis = (p) => (p.email === email || isAdmin ? 'ok' : locked ? 'locked' : dataFor(p.email)._hidden ? 'hidden' : 'ok');
 
   if (user === undefined) return <Shell><div className="spin" /></Shell>;
+  if (user && !rready) return <Shell><div className="spin" /></Shell>;
 
   if (!user) {
     return (
@@ -636,8 +654,8 @@ export default function Home() {
     </div></div></Shell>
   );
 
-  const students = ROSTER.filter((p) => p.subjects);
-  const gone = ROSTER.filter((p) => p.removed);
+  const students = roster.filter((p) => p.subjects);
+  const gone = roster.filter((p) => p.removed);
   const ranked = locked ? [] : students
     .map((p) => ({ p, a: summary(p, dataFor(p.email), th, act).avg }))
     .filter((x) => x.a != null && vis(x.p) === 'ok')
@@ -649,7 +667,7 @@ export default function Home() {
   const leader = ranked[0] ? ranked[0].p.email : null;
   const first = me ? me.name.split(' ')[0] : 'Admin';
   const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
-  const openP = open && ROSTER.find((r) => r.email === open);
+  const openP = open && roster.find((r) => r.email === open);
 
   return (
     <Shell>

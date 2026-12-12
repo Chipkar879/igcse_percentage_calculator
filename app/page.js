@@ -675,14 +675,14 @@ export default function Home() {
   const mySum = me ? summary(me, marks, th, act) : null;
   const leader = ranked[0] ? ranked[0].p.email : null;
   const first = me ? me.name.split(' ')[0] : 'Admin';
-  const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner'], ['road', 'Roadmap'], ['tutor', 'AI Tutor']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
+  const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
   const openP = open && roster.find((r) => r.email === open);
 
   return (
     <Shell>
       <Nav>
         {saving && <span className={'pill ' + saving}>{saving === 'saving' ? 'Saving...' : saving === 'saved' ? 'Saved ✓' : 'Save failed'}</span>}
-        {isAdmin && <a className="ghost" href="/admin">Admin</a>}
+        <a className="ghost" href="/hub">Study hub</a>{isAdmin && <a className="ghost" href="/admin">Admin</a>}
         <ThemeButton />
         <button className="ghost" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </Nav>
@@ -730,8 +730,6 @@ export default function Home() {
             </>)}
           </>)}
 
-          {tab === 'road' && me && <Roadmap me={me} res={mySum.res} marks={marks} setRoad={setRoad} />}
-          {tab === 'tutor' && me && <Tutor me={me} />}
           {tab === 'plan' && me && <Planner me={me} marks={marks} th={th} act={act} set={set} />}
           {tab === 'insights' && (locked ? <Lock onUnhide={toggleHide} /> : <Insights students={students} vis={vis} dataFor={dataFor} th={th} act={act} />)}
           {tab === 'compare' && (locked ? <Lock onUnhide={toggleHide} /> : <Compare students={students} vis={vis} dataFor={dataFor} th={th} act={act} email={email} />)}

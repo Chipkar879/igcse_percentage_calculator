@@ -1,0 +1,17 @@
+/* hub polish: calmer, shorter, friendlier */
+.hta,.ask{height:46px;min-height:46px;resize:none;overflow:hidden;transition:height .2s}
+.hta:focus,.ask:focus,.hta:not(:placeholder-shown),.ask:not(:placeholder-shown){height:112px;overflow:auto}
+.hin{margin:0 0 8px}
+.hta{margin:0 0 8px}
+.wrap .card{padding:16px 18px;margin-bottom:12px}
+.wrap .card.post{padding:14px 16px}
+.newbtn{display:block;width:100%;margin:0 0 12px;padding:12px 16px;font-size:.95rem;border-radius:12px;background:var(--pri-soft);color:var(--pri);border:1.5px dashed var(--pri);filter:none}
+.newbtn:hover{background:var(--pri);color:#fff;filter:none}
+:root[data-theme=dark] .newbtn{color:var(--pri)}
+:root[data-theme=dark] .newbtn:hover{color:#2a1416}
+.empty{text-align:center;color:var(--mut);padding:26px 16px}
+.snap{margin:12px 0 4px;padding:10px 14px;border-radius:12px;background:var(--pri-soft);display:grid;gap:2px;font-size:.9rem}
+.hero{margin-bottom:4px}
+.hero h1{font-size:clamp(1.5rem,4vw,2.1rem);font-weight:800;letter-spacing:-.02em}
+.ctile .chd b{font-size:1.2rem}
+.pills button,.tchip{white-space:nowrap}

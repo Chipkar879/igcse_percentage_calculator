@@ -4,6 +4,9 @@ import { supabase } from '@/lib/supabase';
 import GoogleButton from '@/lib/GoogleButton';
 import { buildRoster, SUBJECTS, ADMIN } from '@/lib/data';
 import { calc } from '@/lib/pum';
+import Roadmap from '@/lib/Roadmap';
+import Tutor from '@/lib/Tutor';
+import PumInfo from '@/lib/PumInfo';
 import { Shell, Nav, ThemeButton, CountUp, fireConfetti } from '@/lib/ui';
 
 const GRADES = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
@@ -620,6 +623,12 @@ export default function Home() {
     const n = { ...latest.current, [sid]: { ...(latest.current[sid] || {}), [i]: v } };
     latest.current = n; setMarks(n); schedule();
   };
+  const setRoad = (sid, patch) => {
+    const road = { ...(latest.current._road || {}) };
+    road[sid] = { ...(road[sid] || {}), ...patch };
+    const n = { ...latest.current, _road: road };
+    latest.current = n; setMarks(n); schedule();
+  };
   const toggleHide = () => {
     const n = { ...latest.current, _hidden: !latest.current._hidden };
     latest.current = n; setMarks(n); schedule();
@@ -638,7 +647,7 @@ export default function Home() {
         <div className="card logincard rise">
           <img src="/logo.png" alt="Shikha Academy" className="logo lg" />
           <h1>IGCSE PUM Calculator</h1>
-          <p className="mut">Enter your marks to see your percentage, estimated grade and PUM, and compare with your class.</p>
+          <p className="mut">PUM (Percentage Uniform Mark) turns your grade into a 0 to 100 score. Enter your marks, set a target, follow a study roadmap and compare with your class.</p>
           <GoogleButton />
           <p className="mut" style={{ marginTop: 18, marginBottom: 0, fontSize: '.8rem' }}>Sign in with your school Google account.</p>
         </div>
@@ -666,7 +675,7 @@ export default function Home() {
   const mySum = me ? summary(me, marks, th, act) : null;
   const leader = ranked[0] ? ranked[0].p.email : null;
   const first = me ? me.name.split(' ')[0] : 'Admin';
-  const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
+  const tabs = [...(me ? [['mine', 'My marks'], ['plan', 'Planner'], ['road', 'Roadmap'], ['tutor', 'AI Tutor']] : []), ['class', 'Class'], ['insights', 'Insights'], ['compare', 'Compare'], ['board', 'Leaderboard']];
   const openP = open && roster.find((r) => r.email === open);
 
   return (
@@ -696,7 +705,7 @@ export default function Home() {
                 <p className="mut" style={{ marginTop: 8 }}>Hiding yours also hides everyone else's from you.</p><button className="ghost sidebtn" style={{ marginTop: 10 }} onClick={() => shareCard(me, mySum, rank)}>📸 Download result card</button>
               </div>
               <div>
-                {me.subjects.map((sid, i) => <MyCard key={sid} idx={i} sid={sid} vals={marks[sid]} set={set} th={th} act={act} />)}
+                <PumInfo />{me.subjects.map((sid, i) => <MyCard key={sid} idx={i} sid={sid} vals={marks[sid]} set={set} th={th} act={act} />)}
               </div>
             </div>
           )}
@@ -721,6 +730,8 @@ export default function Home() {
             </>)}
           </>)}
 
+          {tab === 'road' && me && <Roadmap me={me} res={mySum.res} marks={marks} setRoad={setRoad} />}
+          {tab === 'tutor' && me && <Tutor me={me} />}
           {tab === 'plan' && me && <Planner me={me} marks={marks} th={th} act={act} set={set} />}
           {tab === 'insights' && (locked ? <Lock onUnhide={toggleHide} /> : <Insights students={students} vis={vis} dataFor={dataFor} th={th} act={act} />)}
           {tab === 'compare' && (locked ? <Lock onUnhide={toggleHide} /> : <Compare students={students} vis={vis} dataFor={dataFor} th={th} act={act} email={email} />)}

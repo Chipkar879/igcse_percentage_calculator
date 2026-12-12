@@ -47,6 +47,7 @@ export default function Admin() {
   );
 
   const total = Object.keys(SUBJECTS).reduce((a, k) => a + seriesFor(k).length, 0);
+  const validHave = have.filter((id) => Object.keys(SUBJECTS).some((k) => seriesFor(k).some((s) => id === k + '_' + s))).length;
   const expected = SUBJECTS[sid].comps.reduce((a, c) => a + c.w, 0);
 
   const pickSubject = (k) => {
@@ -110,7 +111,7 @@ export default function Admin() {
         <div className="mut" style={{ marginBottom: 18 }}>Upload threshold PDFs and choose which series each subject uses.</div>
 
         <div className="stats">
-          <div className="stat rise"><small>Thresholds published</small><b><CountUp value={have.length} /> / {total}</b></div>
+          <div className="stat rise"><small>Thresholds published</small><b><CountUp value={validHave} /> / {total}</b></div>
           <div className="stat rise" style={{ animationDelay: '70ms' }}><small>Subjects</small><b><CountUp value={Object.keys(SUBJECTS).length} /></b></div>
         </div>
 

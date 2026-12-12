@@ -24,7 +24,7 @@ function level(avg) {
 
 function result(sid, vals, th, act) {
   const S = SUBJECTS[sid];
-  const ser = act[sid] || S.def;
+  const ser = act[sid] && (!S.only || S.only.includes(act[sid])) ? act[sid] : S.def;
   const t = th[sid + '_' + ser];
   const v = vals || {};
   const ok = S.comps.every((c, i) => v[i] !== undefined && v[i] !== '' && +v[i] >= 0 && +v[i] <= c.max);
@@ -47,7 +47,7 @@ function summary(p, data, th, act) {
 function nextHint(r) {
   if (!r) return null;
   if (r.grade === 'A*') return r.pum >= 100 ? 'Perfect score, maximum PUM.' : 'Top band. Push for 100.';
-  const up = r.grade === 'U' ? (r.up || 'G') : GRADES[GRADES.indexOf(r.grade) - 1];
+  const up = r.up || 'G';
   return `${Math.max(0, r.hi - r.m).toFixed(1)} more weighted marks to reach ${up}`;
 }
 
@@ -228,18 +228,36 @@ function Planner({ me, marks, th, act, set }) {
   const S = SUBJECTS[sid];
   const saved = marks[sid] || {};
   const cur = sim[sid] || {};
-  const v = {};
-  S.comps.forEach((c, i) => { v[i] = cur[i] !== undefined ? cur[i] : (saved[i] !== undefined && saved[i] !== '' ? +saved[i] : 0); });
-  const R = result(sid, v, th, act);
+  const v = {}, blank = {}, zeros = {};
+  S.comps.forEach((c, i) => {
+    if (cur[i] !== undefined) v[i] = cur[i];
+    else if (saved[i] !== undefined && saved[i] !== '') v[i] = +saved[i];
+    else { v[i] = 0; blank[i] = true; zeros[i] = 0; }
+  });
+  const complete = S.comps.every((c, i) => !blank[i]);
+  const R = result(sid, complete ? v : {}, th, act);
   const { t, r, total } = R;
   const grades = t ? GRADES.filter((g) => typeof t[g] === 'number') : [];
   const goal = grades.includes(tg) ? tg : grades[grades.length > 1 ? 1 : 0];
   const need = t && goal ? t[goal] : null;
   const needW = need != null ? need * (total / t.max) : null;
-  const rows = need == null ? [] : S.comps.map((c, i) => {
-    const other = S.comps.reduce((a, d, j) => (j === i ? a : a + (v[j] / d.max) * d.w), 0);
-    return { c, raw: ((needW - other) / c.w) * c.max };
-  });
+  const sc = t ? t.max / total : 1;
+  const wsum = (arr) => S.comps.reduce((a, c, i) => a + (arr[i] / c.max) * c.w, 0);
+  const half = (x) => Math.ceil(x * 2 - 1e-9) / 2;
+  let routes = [], singles = [], gapW = null;
+  if (complete && need != null) {
+    gapW = needW - wsum(v);
+    if (gapW > 0) {
+      const p = needW / total;
+      if (p <= 1) routes.push({ title: 'Same percentage in every paper', raw: S.comps.map((c) => Math.min(c.max, half(p * c.max))) });
+      const d = gapW / total;
+      routes.push({ title: 'Raise every paper by the same share of its maximum', raw: S.comps.map((c, i) => Math.min(c.max, half(v[i] + d * c.max))) });
+      singles = S.comps.map((c, i) => {
+        const other = wsum(v) - (v[i] / c.max) * c.w;
+        return { c, i, raw: ((needW - other) / c.w) * c.max };
+      });
+    }
+  }
   return (
     <div>
       <div className="pills">{me.subjects.map((k) => <button key={k} className={sid === k ? 'on' : ''} onClick={() => setSid(k)}>{SHORT[k]}</button>)}</div>
@@ -248,7 +266,7 @@ function Planner({ me, marks, th, act, set }) {
         {S.comps.map((c, i) => (
           <div className="comp plan" key={i}>
             <div style={{ flex: 1 }}>
-              <div className="cn">{c.n}</div>
+              <div className="cn">{c.n}{blank[i] ? <span className="mut"> · not entered yet</span> : null}</div>
               <input className="rng" type="range" min="0" max={c.max} step="0.5" value={v[i]}
                 onChange={(e) => setSim({ ...sim, [sid]: { ...cur, [i]: +e.target.value } })} />
             </div>
@@ -267,9 +285,14 @@ function Planner({ me, marks, th, act, set }) {
               <div className="hint">{nextHint(r)}</div>
             </div>
           </div>
-        ) : <div className="result empty">Thresholds for this subject are not published yet, so there is no grade to simulate.</div>}
+        ) : (
+          <div className="result empty">
+            {!complete ? 'Some papers have no mark yet. Enter them in My marks, move their sliders, or press "Treat empty papers as 0".' : 'Thresholds for this subject are not published yet, so there is no grade to simulate.'}
+          </div>
+        )}
         <div className="row" style={{ marginTop: 12 }}>
           <button className="ghost" onClick={() => setSim({ ...sim, [sid]: {} })}>Reset sliders</button>
+          {!complete && <button className="ghost" onClick={() => setSim({ ...sim, [sid]: { ...cur, ...zeros } })}>Treat empty papers as 0</button>}
           <button onClick={() => S.comps.forEach((c, i) => set(sid, i, String(v[i])))}>Save these as my marks</button>
         </div>
       </section>
@@ -279,20 +302,39 @@ function Planner({ me, marks, th, act, set }) {
           <div className="row"><span className="mut">I want a grade of</span>
             <select value={goal} onChange={(e) => setTg(e.target.value)}>{grades.map((g) => <option key={g}>{g}</option>)}</select>
           </div>
-          <div className="mut" style={{ marginBottom: 8 }}>
-            You need <b>{need}</b> of {t.max} weighted marks ({((need / t.max) * 100).toFixed(1)}%). {r && r.m >= need ? 'You are already above this line.' : r ? (need - r.m).toFixed(1) + ' more to go.' : ''}
+          <div className="mut" style={{ marginBottom: 10 }}>
+            {goal} needs <b>{need}</b> of {t.max} weighted marks ({((need / t.max) * 100).toFixed(1)}%).
           </div>
-          {rows.map(({ c, raw }) => (
-            <div className="mrow" key={c.n}><span>{c.n} (others as set)</span>
-              <b>{raw <= 0 ? 'Already secured' : raw <= c.max ? 'Score ' + Math.ceil(raw * 2) / 2 + ' or more / ' + c.max : 'Out of reach'}</b>
+          {!complete && <div className="mut">Fill in every paper (or press "Treat empty papers as 0") to see routes to {goal}.</div>}
+          {complete && gapW <= 0 && <div className="mut">You are already at or above {goal}, with {(-gapW * sc).toFixed(1)} weighted marks to spare.</div>}
+          {complete && gapW > 0 && (<>
+            <div className="mut" style={{ marginBottom: 6 }}>You are {(gapW * sc).toFixed(1)} weighted marks short. Each route below reaches {goal} when you score all of its papers together:</div>
+            {routes.map((rt) => {
+              const tot = wsum(rt.raw) * sc;
+              const ok = tot >= need - 1e-6;
+              return (
+                <div className="msub" key={rt.title}>
+                  <b>{rt.title}</b>
+                  {S.comps.map((c, i) => <div className="mrow" key={c.n}><span>{c.n}</span><b>{rt.raw[i]} / {c.max}</b></div>)}
+                  <div className="mrow"><span>Combined total</span><b style={{ color: ok ? 'var(--ok)' : '#c8303a' }}>{tot.toFixed(1)} / need {need} {ok ? '✓' : '✗ not enough'}</b></div>
+                </div>
+              );
+            })}
+            <div className="msub">
+              <b>If only one paper changes</b>
+              <div className="mut">The other papers stay as they are now. These lines cannot be added together.</div>
+              {singles.map(({ c, i, raw }) => (
+                <div className="mrow" key={c.n}><span>{c.n} (you have {v[i]})</span>
+                  <b>{raw <= c.max ? 'Need ' + half(raw) + ' / ' + c.max : 'Out of reach alone'}</b>
+                </div>
+              ))}
             </div>
-          ))}
+          </>)}
         </section>
       )}
     </div>
   );
 }
-
 function Radar({ axes, a, b }) {
   const n = axes.length, cx = 170, cy = 170, R = 110;
   const pt = (k, val) => { const ang = -Math.PI / 2 + (2 * Math.PI * k) / n; return [cx + R * (val / 100) * Math.cos(ang), cy + R * (val / 100) * Math.sin(ang)]; };
@@ -468,7 +510,7 @@ function Leaderboard({ students, vis, dataFor, th, act, locked, onUnhide }) {
       if (s.avg != null) rows.push({ p, score: s.avg, label: s.avg.toFixed(1), note: s.done + ' subjects' });
     } else if (s.res[sub] && s.res[sub].r) {
       const r = s.res[sub].r;
-      rows.push({ p, score: r.pum + r.m / 10000, label: r.grade + ' (' + r.pum + ')', note: '' });
+      rows.push({ p, score: r.pum + s.res[sub].frac / 100, label: r.grade + ' (' + r.pum + ')', note: '' });
     }
   });
   rows.sort((a, b) => b.score - a.score);
@@ -602,7 +644,7 @@ export default function Home() {
     .sort((a, b) => b.a - a.a);
   const classAvg = ranked.length ? ranked.reduce((s, x) => s + x.a, 0) / ranked.length : 0;
   const rankIdx = me && !locked ? ranked.findIndex((x) => x.p.email === email) : -1;
-  const rank = rankIdx >= 0 ? rankIdx + 1 : null;
+  const rank = rankIdx >= 0 ? ranked.filter((x) => x.a > ranked[rankIdx].a).length + 1 : null;
   const mySum = me ? summary(me, marks, th, act) : null;
   const leader = ranked[0] ? ranked[0].p.email : null;
   const first = me ? me.name.split(' ')[0] : 'Admin';
@@ -651,7 +693,7 @@ export default function Home() {
               </div>
             )}
             <div className="sgrid">
-              {students.map((p, i) => <StudentCard key={p.email} p={p} idx={i} d={dataFor(p.email)} th={th} act={act} isMe={p.email === email} v={vis(p)} leader={!locked && leader === p.email} onOpen={setOpen} />)}
+              {students.map((p, i) => <StudentCard key={p.email} p={p} idx={i} d={dataFor(p.email)} th={th} act={act} isMe={p.email === email} v={vis(p)} leader={!locked && !!ranked[0] && ranked[0].a === (ranked.find((x) => x.p.email === p.email) || {}).a} onOpen={setOpen} />)}
             </div>
             {gone.length > 0 && (<>
               <div className="sep">Removed from class</div>

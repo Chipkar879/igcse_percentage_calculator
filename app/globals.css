@@ -245,3 +245,8 @@ textarea{width:100%;min-height:220px;font-family:ui-monospace,Consolas,monospace
 .heat td:first-child{font-weight:600;background:transparent;white-space:nowrap}
 .heat td.no{background:var(--sf2);color:var(--mut);font-weight:400}
 .heat tr.avgrow td{background:transparent}
+
+/* dark tab fix */
+:root[data-theme=dark] .tabs button:not(.on){color:var(--mut)}
+:root[data-theme=dark] .tabs button:not(.on):hover{color:var(--tx)}
+:root[data-theme=dark] .pills button:not(.on){color:var(--tx)}

@@ -1,18 +1,10 @@
-import { Inter } from 'next/font/google';
-import './globals.css';
+// Temporarily blank. The original layout is saved next to this file as layout.*.original
+export const metadata = { title: ' ' };
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-
-export const metadata = {
-  title: 'IGCSE PUM Calculator',
-  description: 'Enter your marks and see your estimated grade and PUM.',
-  icons: { icon: '/logo.png', apple: '/logo.png' },
-};
-
-export default function RootLayout({ children }) {
+export default function RootLayout() {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
-      <body>{children}</body>
+    <html lang="en" style={{ colorScheme: 'light' }}>
+      <body style={{ margin: 0, background: '#ffffff' }} />
     </html>
   );
 }
